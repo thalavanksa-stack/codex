@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technician Dashboard - iphonecareyanbu</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <style>
+        .dashboard-layout {
+            display: grid;
+            grid-template-rows: 64px 1fr;
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--surface);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            z-index: 100;
+        }
+
+        .main-content {
+            padding: 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .status-header {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 32px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .task-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 24px;
+        }
+
+        .kb-badge {
+            display: block;
+            background: #fff9db;
+            color: #862e00;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            margin-bottom: 12px;
+            border-left: 3px solid #fab005;
+        }
+
+        .history-badge {
+            display: block;
+            background: #e7f5ff;
+            color: #1864ab;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            margin-bottom: 12px;
+            border-left: 3px solid #228be6;
+        }
+
+        .parts-section {
+            background: rgba(0, 0, 0, 0.03);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-layout">
+        <header>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div
+                    style="background: var(--primary); color: white; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800;">
+                    i</div>
+                <h1 style="font-size: 18px;">iphonecareyanbu <span
+                        style="font-weight: 400; color: var(--text-secondary); margin-left: 8px;">Workshop</span></h1>
+            </div>
+            <button onclick="Auth.signOut()" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">Sign
+                Out</button>
+        </header>
+
+        <main class="main-content">
+            <div class="status-header">
+                <button class="btn btn-secondary active" onclick="filterStatus('new')">🆕 New Repairs</button>
+                <button class="btn btn-secondary" onclick="filterStatus('current')">🔨 Active Work</button>
+                <button class="btn btn-secondary" onclick="filterStatus('waiting')">⏳ Pending Parts</button>
+                <button class="btn btn-secondary" onclick="filterStatus('completed')">✅ Ready</button>
+                <button class="btn btn-secondary" onclick="filterStatus('return')">↩️ Returned</button>
+            </div>
+
+            <div id="taskGrid" class="task-grid"></div>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-provider.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/db.js"></script>
+    <script>
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+
+        let currentFilter = 'new';
+        let kbData = [];
+        let inventoryData = [];
+
+        async function init() {
+            const { data: kb } = await DB.list('kb');
+            kbData = kb;
+            const { data: inv } = await DB.list('inventory');
+            inventoryData = inv;
+            refreshTasks();
+        }
+
+        function filterStatus(status) {
+            currentFilter = status;
+            document.querySelectorAll('.status-header .btn').forEach(btn => {
+                btn.classList.toggle('active', btn.innerText.toLowerCase().includes(status));
+            });
+            refreshTasks();
+        }
+
+        async function refreshTasks() {
+            const { data: services } = await DB.list('services');
+            const filtered = services.filter(s => s.status === currentFilter);
+            const grid = document.getElementById('taskGrid');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '<p style="text-align: center; width: 100%; color: var(--text-secondary); grid-column: 1/-1;">No tasks here.</p>';
+                return;
+            }
+
+            const tasksHtml = await Promise.all(filtered.map(async s => {
+                const tip = kbData.find(k => s.device.toLowerCase().includes(k.model.toLowerCase()));
+                const history = await DB.findByIMEI(s.imei);
+
+                const tipHtml = tip ? `<div class="kb-badge"><strong>Tip:</strong> ${tip.tips}</div>` : '';
+                const historyHtml = history.length > 0 ? `<div class="history-badge"><strong>History:</strong> Repaired before (${history[0].notes})</div>` : '';
+
+                // Build Inventory Options
+                const inventoryOptions = inventoryData.map(i =>
+                    `<option value="${i.id}" data-name="${i.name}" data-stock="${i.stock}">${i.name} (Stock: ${i.stock})</option>`
+                ).join('');
+
+                return `
+                    <div class="card glass-panel animate-fade-in" style="display: flex; flex-direction: column;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                            <span style="font-family: monospace; font-weight: 700; color: var(--primary);">${s.work_code}</span>
+                            <span class="badge badge-${s.status}">${s.status}</span>
+                        </div>
+                        <h3 style="margin-bottom: 4px;">${s.device}</h3>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 12px;">IMEI: ${s.imei || 'N/A'}</p>
+                        
+                        ${tipHtml}
+                        ${historyHtml}
+
+                        <div style="background: var(--divider); padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; flex-grow: 1;">
+                            <strong>Job Notes:</strong><br>${s.notes}
+                            ${s.used_parts ? `<br><br><strong>Parts Used:</strong><br>${s.used_parts}` : ''}
+                        </div>
+
+                        ${currentFilter === 'current' ? `
+                            <div class="parts-section">
+                                <label style="font-size:12px; font-weight:600; margin-bottom:4px; display:block;">Parts Management</label>
+                                
+                                <!-- Inventory Part -->
+                                <div style="display:flex; gap:8px; margin-bottom: 8px;">
+                                    <select id="part_${s.id}" class="form-control" style="font-size: 12px; flex-grow: 1;">
+                                        <option value="">-- Inventory Part --</option>
+                                        ${inventoryOptions}
+                                    </select>
+                                    <button class="btn btn-primary" onclick="usePart('${s.id}')" style="padding: 4px 12px; font-size: 11px;">Use</button>
+                                </div>
+
+                                <!-- Manual Part -->
+                                <div style="display:flex; gap:8px;">
+                                    <input type="text" id="manual_part_${s.id}" class="form-control" placeholder="Manual Part Entry" style="font-size: 12px; flex-grow: 1;">
+                                    <button class="btn btn-secondary" onclick="addManualPart('${s.id}')" style="padding: 4px 12px; font-size: 11px;">Add</button>
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <select class="form-control" style="font-size: 12px;" onchange="updateTaskStatus('${s.id}', this.value)">
+                            <option value="new" ${s.status === 'new' ? 'selected' : ''}>Back to New</option>
+                            <option value="current" ${s.status === 'current' ? 'selected' : ''}>Start Work</option>
+                            <option value="waiting" ${s.status === 'waiting' ? 'selected' : ''}>Wait for Parts</option>
+                            <option value="completed" ${s.status === 'completed' ? 'selected' : ''}>Mark as Ready</option>
+                            <option value="return" ${s.status === 'return' ? 'selected' : ''}>Returned</option>
+                        </select>
+                    </div>
+                `;
+            }));
+
+            grid.innerHTML = tasksHtml.join('');
+        }
+
+        async function usePart(serviceId) {
+            const select = document.getElementById(`part_${serviceId}`);
+            if (!select.value) return;
+
+            const partId = select.value;
+            const partName = select.options[select.selectedIndex].dataset.name;
+            const currentStock = parseInt(select.options[select.selectedIndex].dataset.stock);
+
+            if (currentStock <= 0) {
+                alert(`Error: ${partName} is out of stock!`);
+                return;
+            }
+
+            if (confirm(`Confirm usage of 1x ${partName}? This will deduct from inventory.`)) {
+                // 1. Deduct Stock
+                await DB.update('inventory', partId, { stock: currentStock - 1 });
+
+                // 2. Update Service Record
+                const { data: services } = await DB.list('services');
+                const service = services.find(s => s.id === serviceId);
+                const currentParts = service.used_parts ? service.used_parts + ', ' : '';
+                await DB.update('services', serviceId, { used_parts: currentParts + partName });
+
+                // 3. Refresh
+                const { data: inv } = await DB.list('inventory');
+                inventoryData = inv;
+                refreshTasks();
+                alert('Part recorded and stock updated.');
+            }
+        }
+
+        async function addManualPart(serviceId) {
+            const input = document.getElementById(`manual_part_${serviceId}`);
+            const partName = input.value.trim();
+            if (!partName) return;
+
+            const { data: services } = await DB.list('services');
+            const service = services.find(s => s.id === serviceId);
+            const currentParts = service.used_parts ? service.used_parts + ', ' : '';
+
+            await DB.update('services', serviceId, { used_parts: currentParts + partName + ' (Manual)' });
+
+            refreshTasks();
+            alert('Manual part recorded.');
+        }
+
+        async function updateTaskStatus(id, status) {
+            await DB.update('services', id, { status });
+            if (status === 'completed') {
+                alert("Repair marked as ready. Manager notified for warranty generation upon collection.");
+            }
+            refreshTasks();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

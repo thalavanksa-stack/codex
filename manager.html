@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Dashboard - iphonecareyanbu</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <style>
+        .dashboard-layout {
+            display: grid;
+            grid-template-rows: 64px 1fr;
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--surface);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            z-index: 100;
+        }
+
+        .main-content {
+            padding: 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .tab-nav {
+            display: flex;
+            gap: 24px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 32px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .tab-link {
+            padding: 12px 4px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .tab-link.active {
+            color: var(--text);
+            border-bottom-color: var(--text);
+        }
+
+        .tab-pane {
+            display: none;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        .table-card {
+            /* Styles inherited from .card in CSS */
+            overflow: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            min-width: 800px;
+        }
+
+        th {
+            padding: 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--divider);
+        }
+
+        td {
+            padding: 16px;
+            font-size: 14px;
+            border-bottom: 1px solid var(--divider);
+        }
+
+        .action-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .kb-tip {
+            background: rgba(255, 249, 219, 0.8);
+            border-left: 4px solid #fab005;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .history-alert {
+            background: rgba(231, 245, 255, 0.8);
+            border-left: 4px solid #228be6;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .photo-preview {
+            width: 100%;
+            height: 120px;
+            background: rgba(241, 243, 245, 0.5);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #adb5bd;
+            font-size: 12px;
+            margin-bottom: 16px;
+            border: 2px dashed #dee2e6;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-layout">
+        <header>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div
+                    style="background: black; color: white; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800;">
+                    i</div>
+                <h1 style="font-size: 18px;">iphonecareyanbu <span
+                        style="font-weight: 400; color: var(--text-secondary); margin-left: 8px;">Manager</span></h1>
+            </div>
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <select id="currencyToggle" class="form-control" style="width: auto; padding: 4px 8px; font-size: 12px;"
+                    onchange="updateCurrency(this.value)">
+                    <option value="SAR">SAR</option>
+                    <option value="USD">USD</option>
+                    <option value="INR">INR</option>
+                </select>
+                <button onclick="Auth.signOut()" class="btn btn-secondary"
+                    style="padding: 6px 12px; font-size: 12px;">Sign Out</button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <nav class="tab-nav">
+                <div class="tab-link active" onclick="switchTab('sales')">💰 Sales</div>
+                <div class="tab-link" onclick="switchTab('services')">🔧 Services</div>
+                <div class="tab-link" onclick="switchTab('inventory')">📦 Inventory</div>
+                <div class="tab-link" onclick="switchTab('payroll')">👥 Payroll</div>
+                <div class="tab-link" onclick="switchTab('expenses')">💸 Expenses</div>
+                <div class="tab-link" onclick="switchTab('accounting')">📊 P&L Reports</div>
+            </nav>
+
+            <!-- Sales Tab -->
+            <section id="salesTab" class="tab-pane active animate-fade-in">
+                <div class="action-bar">
+                    <div>
+                        <h2 style="font-size: 24px;">Sales Order Ledger</h2>
+                        <p style="color: var(--text-secondary); font-size: 14px;">Detailed transaction tracking</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openModal('sale')">+ New Sale</button>
+                </div>
+                <div class="card table-card glass-panel">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Customer / Phone</th>
+                                <th>Items</th>
+                                <th>Payment</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="salesBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Services Tab -->
+            <section id="servicesTab" class="tab-pane animate-fade-in">
+                <div class="action-bar">
+                    <div>
+                        <h2 style="font-size: 24px;">Repair Work Orders</h2>
+                        <p style="color: var(--text-secondary); font-size: 14px;">Advanced diagnostics & tracking</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openModal('service')">+ New Service</button>
+                </div>
+                <div class="card table-card glass-panel">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Work ID (IPC)</th>
+                                <th>Customer</th>
+                                <th>Device (IMEI)</th>
+                                <th>Status</th>
+                                <th>Warranty</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="servicesBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Inventory Tab -->
+            <section id="inventoryTab" class="tab-pane animate-fade-in">
+                <div class="action-bar">
+                    <div>
+                        <h2 style="font-size: 24px;">Stock Inventory</h2>
+                        <p style="color: var(--text-secondary); font-size: 14px;">Manage parts and supplies</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openModal('inventory')">+ Add Stock</button>
+                </div>
+                <div class="card table-card glass-panel">
+                    <table id="inventoryTable">
+                        <thead>
+                            <tr>
+                                <th>Item / Location</th>
+                                <th>Stock / Threshold</th>
+                                <th>Unit Price</th>
+                                <th>Batch</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Payroll Tab -->
+            <section id="payrollTab" class="tab-pane animate-fade-in">
+                <div class="action-bar">
+                    <div>
+                        <h2 style="font-size: 24px;">Staff Payroll</h2>
+                        <p style="color: var(--text-secondary); font-size: 14px;">Salaries and attendance tracking</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openModal('payroll')">+ Log Payout</button>
+                </div>
+                <div class="card table-card glass-panel">
+                    <table id="payrollTable">
+                        <thead>
+                            <tr>
+                                <th>Employee / Period</th>
+                                <th>Attendance</th>
+                                <th>Net Payout</th>
+                                <th>Reference</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="payrollBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Expenses Tab -->
+            <section id="expensesTab" class="tab-pane animate-fade-in">
+                <div class="action-bar">
+                    <div>
+                        <h2 style="font-size: 24px;">Expense Ledger</h2>
+                        <p style="color: var(--text-secondary); font-size: 14px;">Track shop operational costs</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openModal('accounting')">+ New Expense</button>
+                </div>
+                <div class="card table-card glass-panel">
+                    <table id="expensesTable">
+                        <thead>
+                            <tr>
+                                <th>Category / Date</th>
+                                <th>Amount</th>
+                                <th>Reference</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expensesBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Accounting/Reports Tab -->
+            <section id="accountingTab" class="tab-pane animate-fade-in">
+                <div class="action-bar">
+                    <div>
+                        <h2 style="font-size: 24px;">Accounting & Reports</h2>
+                        <p style="color: var(--text-secondary); font-size: 14px;">Business health at a glance</p>
+                    </div>
+                </div>
+                <div id="statsGrid" class="grid grid-cols-4" style="margin-bottom: 32px;"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal animate-fade-in glass-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h2 id="modalTitle">Form</h2>
+                <button onclick="closeModal()" class="btn btn-secondary"
+                    style="padding: 6px; border-radius: 50%; width: 32px; height: 32px;">×</button>
+            </div>
+            <div id="kbTip" class="kb-tip"></div>
+            <div id="historyAlert" class="history-alert"></div>
+            <form id="crudForm"></form>
+        </div>
+    </div>
+
+    <!-- Collection/Warranty Modal -->
+    <div id="warrantyModalOverlay" class="modal-overlay">
+        <div class="modal animate-fade-in glass-panel">
+            <h2 style="margin-bottom: 16px;">Device Collection</h2>
+            <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 24px;">Set the warranty for this
+                repair.</p>
+            <div class="form-group">
+                <label>Warranty Period</label>
+                <select id="warrantyDuration" class="form-control">
+                    <option value="90">3 Months</option>
+                    <option value="180">6 Months</option>
+                    <option value="365">12 Months</option>
+                    <option value="0">No Warranty</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Terms Override</label>
+                <textarea id="warrantyTerms" class="form-control">Standard warranty applies.</textarea>
+            </div>
+            <button onclick="confirmCollection()" class="btn btn-primary"
+                style="width: 100%; margin-top: 16px;">Complete Collection</button>
+        </div>
+    </div>
+
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-provider.js"></script>
+    <script src="assets/js/finance.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/db.js"></script>
+    <script>
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+
+        let currentTab = 'sales';
+        let editingId = null;
+        let selectedServiceForWarranty = null;
+        let currentInventory = [];
+
+        function updateCurrency(val) {
+            Finance.setCurrency(val);
+            refreshData();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-link').forEach(link => {
+                link.classList.toggle('active', link.innerText.toLowerCase().includes(tab === 'accounting' ? 'reports' : tab === 'expenses' ? 'expenses' : tab));
+            });
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+            // Fix: Accounting reports are in accountingTab, Expenses list is in expensesTab
+            let paneId = `${tab}Tab`;
+            if (tab === 'reports') paneId = 'accountingTab';
+
+            document.getElementById(paneId).classList.add('active');
+            refreshData();
+        }
+
+        async function refreshData() {
+            // Load inventory for validation
+            const { data: inv } = await DB.list('inventory');
+            currentInventory = inv;
+
+            if (currentTab === 'sales') {
+                const { data } = await DB.list('sales');
+                document.getElementById('salesBody').innerHTML = data.map(s => `
+                    <tr>
+                        <td><strong>${s.customer}</strong><br><small style="color: var(--text-secondary)">${s.customer_phone || 'No Phone'}</small></td>
+                        <td>${s.items}</td>
+                        <td><span class="badge badge-return">${s.payment_mode || 'N/A'}</span></td>
+                        <td style="font-weight: 700;">${Finance.formatCurrency(s.amount)}</td>
+                        <td>
+                            <button onclick="editModal('sale', '${s.id}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;">Edit</button>
+                            <button onclick="printBill('${s.id}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;">Bill</button>
+                            <button onclick="deleteItem('sales', '${s.id}')" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;">🗑️</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else if (currentTab === 'services') {
+                const { data: services } = await DB.list('services');
+                const { data: warranties } = await DB.list('warranty');
+                document.getElementById('servicesBody').innerHTML = services.map(s => {
+                    const w = warranties.find(war => war.service_id === s.id);
+                    const wStatus = w ? `<span class="badge badge-completed">Until ${w.expiry_date}</span>` : '<span class="badge badge-waiting">None</span>';
+                    return `
+                        <tr>
+                            <td style="font-family: monospace; font-weight: 700; color: var(--primary);">${s.work_code}</td>
+                            <td>${s.customer}</td>
+                            <td>${s.device}<br><small style="color: var(--text-secondary)">${s.imei || 'No IMEI'}</small></td>
+                            <td><span class="badge badge-${s.status}">${s.status}</span></td>
+                            <td>${wStatus}</td>
+                            <td>
+                                <button onclick="editModal('service', '${s.id}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;">Edit</button>
+                                ${s.status === 'completed' ? `<button onclick="openWarrantyModal('${s.id}')" class="btn btn-primary" style="padding: 4px 8px; font-size: 11px;">Collect</button>` : ''}
+                                <button onclick="deleteItem('services', '${s.id}')" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;">🗑️</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } else if (currentTab === 'inventory') {
+                document.getElementById('inventoryBody').innerHTML = currentInventory.map(i => `
+                    <tr>
+                        <td><strong>${i.name}</strong><br><small style="color: var(--text-secondary)">Loc: ${i.location || '--'}</small></td>
+                        <td>${i.stock} <small style="color: ${i.stock <= (i.threshold || 0) ? 'var(--danger)' : 'var(--text-secondary)'}">/${i.threshold || 0}</small></td>
+                        <td style="font-weight: 700;">${Finance.formatCurrency(i.price)}</td>
+                        <td><small>${i.batch_no || '--'}</small></td>
+                        <td>
+                            <button onclick="editModal('inventory', '${i.id}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;">Edit</button>
+                            <button onclick="deleteItem('inventory', '${i.id}')" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;">🗑️</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else if (currentTab === 'payroll') {
+                const { data } = await DB.list('payroll');
+                document.getElementById('payrollBody').innerHTML = data.map(p => {
+                    const net = p.base + (p.bonus || 0) - (p.deduction || 0);
+                    return `
+                        <tr>
+                            <td><strong>${p.employee}</strong><br><small style="color: var(--text-secondary)">${p.period || '--'}</small></td>
+                            <td>${p.attendance || '--'}</td>
+                            <td style="font-weight: 700;">${Finance.formatCurrency(net)}</td>
+                            <td><small>${p.bank_ref || '--'}</small></td>
+                            <td>
+                                <button onclick="editModal('payroll', '${p.id}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;">Edit</button>
+                                <button onclick="deleteItem('payroll', '${p.id}')" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;">🗑️</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } else if (currentTab === 'expenses') {
+                const { data: expenses } = await DB.list('expenses');
+                document.getElementById('expensesBody').innerHTML = expenses.map(e => `
+                    <tr>
+                        <td><strong>${e.category}</strong><br><small style="color: var(--text-secondary)">${e.date || '--'}</small></td>
+                        <td style="font-weight: 700; color: var(--danger);">${Finance.formatCurrency(e.amount)}</td>
+                        <td><small>${e.reference || '--'}</small></td>
+                        <td><span class="badge ${e.is_paid ? 'badge-completed' : 'badge-waiting'}">${e.is_paid ? 'Paid' : 'Unpaid'}</span></td>
+                        <td>
+                            <button onclick="editModal('accounting', '${e.id}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;">Edit</button>
+                            <button onclick="deleteItem('expenses', '${e.id}')" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;">🗑️</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else if (currentTab === 'accounting') {
+                const { data: sales } = await DB.list('sales');
+                const { data: expenses } = await DB.list('expenses');
+                const { data: payroll } = await DB.list('payroll');
+                const rev = sales.reduce((a, b) => a + b.amount, 0);
+                const payExpenses = payroll.reduce((a, b) => a + (b.base + (b.bonus || 0) - (b.deduction || 0)), 0);
+                const generalExpenses = expenses.reduce((a, b) => a + (b.amount || 0), 0);
+                const totalExp = payExpenses + generalExpenses;
+
+                document.getElementById('statsGrid').innerHTML = `
+                    <div class="card glass-panel"><span style="font-size: 12px; color: var(--text-secondary);">REVENUE</span><h3 style="color: var(--success);">${Finance.formatCurrency(rev)}</h3></div>
+                    <div class="card glass-panel"><span style="font-size: 12px; color: var(--text-secondary);">EXPENSES</span><h3 style="color: var(--danger);">${Finance.formatCurrency(totalExp)}</h3></div>
+                    <div class="card glass-panel"><span style="font-size: 12px; color: var(--text-secondary);">PROFIT/LOSS</span><h3 style="color: ${rev >= totalExp ? 'var(--success)' : 'var(--danger)'}">${Finance.formatCurrency(rev - totalExp)}</h3></div>
+                    <div class="card glass-panel"><span style="font-size: 12px; color: var(--text-secondary);">VAT (15%)</span><h3 style="color: var(--primary);">${Finance.formatCurrency(rev * 0.15)}</h3></div>
+                `;
+            }
+        }
+
+        async function deleteItem(table, id) {
+            if (confirm('Are you sure you want to delete this specific record? This cannot be undone.')) {
+                await DB.delete(table, id);
+                refreshData();
+            }
+        }
+
+        async function openModal(type, data = null) {
+            const overlay = document.getElementById('modalOverlay');
+            const form = document.getElementById('crudForm');
+            const title = document.getElementById('modalTitle');
+            const kb = document.getElementById('kbTip');
+            const ha = document.getElementById('historyAlert');
+
+            editingId = data ? data.id : null;
+            title.innerText = (data ? 'Update ' : 'New ') + type.toUpperCase();
+            kb.style.display = 'none';
+            ha.style.display = 'none';
+
+            let html = '';
+            if (type === 'sale') {
+                const inventoryOptions = currentInventory.map(i =>
+                    `<option value="${i.id}" data-price="${i.price}" data-name="${i.name}" data-stock="${i.stock}">${i.name} (Stock: ${i.stock}) - ${i.price} SAR</option>`
+                ).join('');
+
+                html = `
+                    <div class="form-group"><label>Customer Name</label><input type="text" id="m_customer" class="form-control" value="${data?.customer || ''}" required></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Customer Phone</label><input type="text" id="m_customer_phone" class="form-control" value="${data?.customer_phone || ''}" placeholder="+966..."></div>
+                        <div class="form-group">
+                            <label>Payment Mode</label>
+                            <select id="m_payment_mode" class="form-control">
+                                <option value="Cash" ${data?.payment_mode === 'Cash' ? 'selected' : ''}>Cash</option>
+                                <option value="Card" ${data?.payment_mode === 'Card' ? 'selected' : ''}>Card</option>
+                                <option value="Online" ${data?.payment_mode === 'Online' ? 'selected' : ''}>Online Transfer</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group" style="background: rgba(0,0,0,0.03); padding: 12px; border-radius: 8px;">
+                        <label>Select Product from Inventory</label>
+                         ${data ? `<div style="font-size:12px; margin-bottom: 8px; color: var(--text-secondary);">Legacy Item: ${data.items} (Cannot edit logic, only text)</div>` : ''}
+                        ${!data ? `
+                            <select id="m_product_id" class="form-control" onchange="updateSaleTotal()">
+                                <option value="">-- Choose Product --</option>
+                                ${inventoryOptions}
+                            </select>
+                            <label style="margin-top: 8px; display:block;">Quantity</label>
+                            <input type="number" id="m_qty" class="form-control" value="1" min="1" onchange="updateSaleTotal()">
+                        ` : ''}
+                    </div>
+
+                    ${data ? `<div class="form-group"><label>Items Sold (Legacy)</label><textarea id="m_items" class="form-control" required>${data?.items || ''}</textarea></div>` : ''}
+
+                    <div class="form-row">
+                        <div class="form-group"><label>Total Amount (SAR)</label><input type="number" id="m_amount" class="form-control" value="${data?.amount || ''}" ${!data ? 'readonly' : ''} required></div>
+                        <div class="form-group"><label>Discount Reason (If any)</label><input type="text" id="m_discount_reason" class="form-control" value="${data?.discount_reason || ''}"></div>
+                    </div>
+                `;
+            } else if (type === 'service') {
+                html = `
+                    <div class="form-group"><label>Customer Name</label><input type="text" id="m_customer" class="form-control" value="${data?.customer || ''}" required></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Device Model</label><input type="text" id="m_device" class="form-control" value="${data?.device || ''}" onchange="checkKB(this.value)" required></div>
+                        <div class="form-group"><label>IMEI / Serial</label><input type="text" id="m_imei" class="form-control" value="${data?.imei || ''}" onchange="checkHistory(this.value)" required></div>
+                    </div>
+                    <div class="photo-preview" onclick="simulatePhoto()"><span id="photoStatus">Take Intake Photo (Optional)</span></div>
+                    <div class="form-group"><label>Work Description</label><textarea id="m_notes" class="form-control" required>${data?.notes || ''}</textarea></div>
+                    <div class="form-group"><label>More Information</label><textarea id="m_more_info" class="form-control">${data?.more_info || ''}</textarea></div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="m_status" class="form-control">
+                            <option value="new" ${data?.status === 'new' ? 'selected' : ''}>New</option>
+                            <option value="current" ${data?.status === 'current' ? 'selected' : ''}>Current</option>
+                            <option value="waiting" ${data?.status === 'waiting' ? 'selected' : ''}>Waiting</option>
+                            <option value="completed" ${data?.status === 'completed' ? 'selected' : ''}>Completed</option>
+                        </select>
+                    </div>
+                `;
+            } else if (type === 'inventory') {
+                html = `
+                    <div class="form-group"><label>Item Name</label><input type="text" id="m_name" class="form-control" value="${data?.name || ''}" required></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Storage Location</label><input type="text" id="m_location" class="form-control" value="${data?.location || ''}" placeholder="e.g. Bin A1"></div>
+                        <div class="form-group"><label>Batch Number</label><input type="text" id="m_batch_no" class="form-control" value="${data?.batch_no || ''}"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Current Stock</label><input type="number" id="m_stock" class="form-control" value="${data?.stock || ''}" required></div>
+                        <div class="form-group"><label>Warning Threshold</label><input type="number" id="m_threshold" class="form-control" value="${data?.threshold || ''}"></div>
+                    </div>
+                    <div class="form-group"><label>Unit Selling Price (SAR)</label><input type="number" id="m_price" class="form-control" value="${data?.price || ''}" required></div>
+                `;
+            } else if (type === 'payroll') {
+                html = `
+                    <div class="form-group"><label>Employee Name</label><input type="text" id="m_employee" class="form-control" value="${data?.employee || ''}" required></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Payout Month/Period</label><input type="text" id="m_period" class="form-control" value="${data?.period || ''}" placeholder="e.g. Feb 2026"></div>
+                        <div class="form-group"><label>Attendance Summary</label><input type="text" id="m_attendance" class="form-control" value="${data?.attendance || ''}" placeholder="e.g. 20/20 days"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Base Salary</label><input type="number" id="m_base" class="form-control" value="${data?.base || ''}" required></div>
+                        <div class="form-group"><label>Bonus</label><input type="number" id="m_bonus" class="form-control" value="${data?.bonus || 0}"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Deductions</label><input type="number" id="m_deduction" class="form-control" value="${data?.deduction || 0}"></div>
+                        <div class="form-group"><label>Bank Reference</label><input type="text" id="m_bank_ref" class="form-control" value="${data?.bank_ref || ''}"></div>
+                    </div>
+                `;
+            } else if (type === 'accounting') {
+                html = `
+                    <div class="form-group"><label>Expense Category</label><input type="text" id="m_category" class="form-control" value="${data?.category || ''}" required></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Amount (SAR)</label><input type="number" id="m_amount" class="form-control" value="${data?.amount || ''}" required></div>
+                        <div class="form-group"><label>Expense Date</label><input type="date" id="m_date" class="form-control" value="${data?.date || ''}"></div>
+                    </div>
+                    <div class="form-group"><label>Reference / Receipt #</label><input type="text" id="m_reference" class="form-control" value="${data?.reference || ''}"></div>
+                    <div class="form-group">
+                        <label>Payment Status</label>
+                        <select id="m_is_paid" class="form-control">
+                            <option value="true" ${data?.is_paid ? 'selected' : ''}>Paid</option>
+                            <option value="false" ${!data?.is_paid ? 'selected' : ''}>Unpaid/Pending</option>
+                        </select>
+                    </div>
+                `;
+            }
+
+            form.innerHTML = html + `<button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px;">Save Record</button>`;
+            overlay.classList.add('active');
+        }
+
+        function updateSaleTotal() {
+            const select = document.getElementById('m_product_id');
+            const qtyInput = document.getElementById('m_qty');
+            if (select && select.value) {
+                const price = parseFloat(select.options[select.selectedIndex].dataset.price);
+                const qty = parseInt(qtyInput.value) || 1;
+                document.getElementById('m_amount').value = price * qty;
+            }
+        }
+
+        document.getElementById('crudForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btnText = document.getElementById('modalTitle').innerText.toLowerCase();
+            let type = '';
+            if (btnText.includes('sale')) type = 'sale';
+            else if (btnText.includes('service')) type = 'service';
+            else if (btnText.includes('inventory')) type = 'inventory';
+            else if (btnText.includes('payroll')) type = 'payroll';
+            else if (btnText.includes('accounting')) type = 'accounting';
+
+            const payload = {};
+            if (type === 'sale') {
+                payload.customer = document.getElementById('m_customer').value;
+                payload.customer_phone = document.getElementById('m_customer_phone').value;
+                payload.payment_mode = document.getElementById('m_payment_mode').value;
+                payload.amount = parseFloat(document.getElementById('m_amount').value);
+                payload.discount_reason = document.getElementById('m_discount_reason').value;
+                payload.date = payload.date || new Date().toISOString();
+
+                // Logic for new inventory-linked sale
+                const productSelect = document.getElementById('m_product_id');
+                if (productSelect && productSelect.value) {
+                    const productId = productSelect.value;
+                    const qty = parseInt(document.getElementById('m_qty').value);
+                    const productData = productSelect.options[productSelect.selectedIndex].dataset;
+                    const stock = parseInt(productData.stock);
+
+                    if (qty > stock) {
+                        alert(`Not enough stock! You only have ${stock} of ${productData.name}.`);
+                        return; // Stop form submission
+                    }
+
+                    payload.items = `${productData.name} x${qty}`;
+                    // Deincrement stock
+                    await DB.update('inventory', productId, { stock: stock - qty });
+                } else {
+                    // Legacy or text mode
+                    payload.items = document.getElementById('m_items').value;
+                }
+
+            } else if (type === 'service') {
+                payload.customer = document.getElementById('m_customer').value;
+                payload.device = document.getElementById('m_device').value;
+                payload.imei = document.getElementById('m_imei').value;
+                payload.notes = document.getElementById('m_notes').value;
+                payload.more_info = document.getElementById('m_more_info').value;
+                payload.status = document.getElementById('m_status').value;
+                if (!editingId) payload.work_code = Finance.generateWorkID();
+            } else if (type === 'inventory') {
+                payload.name = document.getElementById('m_name').value;
+                payload.location = document.getElementById('m_location').value;
+                payload.batch_no = document.getElementById('m_batch_no').value;
+                payload.stock = parseInt(document.getElementById('m_stock').value);
+                payload.threshold = parseInt(document.getElementById('m_threshold').value);
+                payload.price = parseFloat(document.getElementById('m_price').value);
+            } else if (type === 'payroll') {
+                payload.employee = document.getElementById('m_employee').value;
+                payload.period = document.getElementById('m_period').value;
+                payload.attendance = document.getElementById('m_attendance').value;
+                payload.base = parseFloat(document.getElementById('m_base').value);
+                payload.bonus = parseFloat(document.getElementById('m_bonus').value);
+                payload.deduction = parseFloat(document.getElementById('m_deduction').value);
+                payload.bank_ref = document.getElementById('m_bank_ref').value;
+            } else if (type === 'accounting') {
+                payload.category = document.getElementById('m_category').value;
+                payload.amount = parseFloat(document.getElementById('m_amount').value);
+                payload.date = document.getElementById('m_date').value;
+                payload.reference = document.getElementById('m_reference').value;
+                payload.is_paid = document.getElementById('m_is_paid').value === 'true';
+            }
+
+            const table = type === 'accounting' ? 'expenses' : type === 'sale' ? 'sales' : type === 'service' ? 'services' : type;
+
+            if (editingId) await DB.update(table, editingId, payload);
+            else await DB.create(table, payload);
+
+            closeModal();
+            refreshData();
+        });
+
+        async function checkKB(model) {
+            const { data } = await DB.list('kb');
+            const tip = data.find(k => model.toLowerCase().includes(k.model.toLowerCase()));
+            const box = document.getElementById('kbTip');
+            if (tip) {
+                box.innerHTML = `<strong>Diagnostic Tip:</strong> ${tip.tips}`;
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
+        async function checkHistory(imei) {
+            if (!imei) return;
+            const history = await DB.findByIMEI(imei);
+            const alert = document.getElementById('historyAlert');
+            if (history.length > 0) {
+                alert.innerHTML = `<strong>Previous History!</strong> Device repaired on ${new Date(history[0].created_at).toLocaleDateString()}: ${history[0].notes}`;
+                alert.style.display = 'block';
+            } else {
+                alert.style.display = 'none';
+            }
+        }
+
+        function simulatePhoto() {
+            document.getElementById('photoStatus').innerText = "✅ Intake Photo Stored";
+            document.getElementById('photoStatus').style.color = "var(--success)";
+        }
+
+        function editModal(type, id) {
+            const table = type === 'accounting' ? 'expenses' : type === 'sale' ? 'sales' : type === 'service' ? 'services' : type;
+            DB.list(table).then(({ data }) => {
+                const item = data.find(i => i.id === id);
+                if (item) openModal(type, item);
+            });
+        }
+
+        function openWarrantyModal(id) {
+            selectedServiceForWarranty = id;
+            document.getElementById('warrantyModalOverlay').classList.add('active');
+        }
+
+        async function confirmCollection() {
+            const days = parseInt(document.getElementById('warrantyDuration').value);
+            const terms = document.getElementById('warrantyTerms').value;
+            const { data: service } = await DB.list('services');
+            const target = service.find(s => s.id === selectedServiceForWarranty);
+
+            if (days > 0) {
+                const expiry = new Date();
+                expiry.setDate(expiry.getDate() + days);
+                await DB.create('warranty', {
+                    service_id: target.id, imei: target.imei, expiry_date: expiry.toISOString().split('T')[0], terms: terms
+                });
+            }
+            await DB.update('services', selectedServiceForWarranty, { status: 'return' });
+            closeModal();
+            refreshData();
+        }
+
+        function closeModal() {
+            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+        }
+
+        function printBill(id) {
+            DB.list('sales').then(({ data }) => {
+                const s = data.find(item => item.id === id);
+                if (s) Finance.printInvoice({ id: `INV-${s.id.slice(0, 5)}`, customer: s.customer, description: s.items, amount: s.amount });
+            });
+        }
+
+        refreshData();
+    </script>
+</body>
+
+</html>

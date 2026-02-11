@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Portal - iphonecareyanbu</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <style>
+        .hero {
+            padding: 100px 40px;
+            text-align: center;
+        }
+
+        .hero h1 {
+            font-size: 56px;
+            margin-bottom: 16px;
+            letter-spacing: -0.04em;
+            background: linear-gradient(135deg, #1d1d1f 0%, #434344 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero p {
+            font-size: 20px;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .track-box {
+            max-width: 600px;
+            margin: -40px auto 100px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--divider);
+            font-size: 14px;
+        }
+
+        .warranty-card {
+            background: rgba(227, 249, 229, 0.8);
+            border: 1px solid #c3e6cb;
+            padding: 16px;
+            border-radius: 12px;
+            margin-top: 24px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <header
+        style="height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; border-bottom: 1px solid var(--divider); background: rgba(255,255,255,0.7); backdrop-filter: blur(20px);">
+        <div style="font-weight: 800; font-size: 22px;">iphonecare<span class="brand-cyan">yanbu</span></div>
+        <a href="login.html" class="btn btn-secondary" style="font-size: 13px;">Staff Login</a>
+    </header>
+
+    <div class="hero">
+        <h1>Track Your Repair 📱</h1>
+        <p>Enter your Work ID to see live progress and warranty information.</p>
+    </div>
+
+    <div class="card glass-panel track-box animate-fade-in">
+        <label
+            style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; display: block;">IPC
+            Work ID</label>
+        <div style="display: flex; gap: 12px; margin-bottom: 24px;">
+            <input type="text" id="workCode" class="form-control" placeholder="e.g. IPC-12345"
+                style="font-size: 18px; padding: 16px;">
+            <button onclick="trackRepair()" class="btn btn-primary" style="padding: 0 24px;">🔍 Track</button>
+        </div>
+
+        <div id="trackResult" style="display: none;">
+            <div style="text-align: center; margin-bottom: 24px;">
+                <span id="trackBadge" class="badge"
+                    style="font-size: 16px; padding: 6px 16px; margin-bottom: 12px;"></span>
+                <h2 id="trackDeviceTitle"></h2>
+            </div>
+            <div class="detail-row"><span>Status</span><span id="trackStatusText" style="font-weight: 600;"></span>
+            </div>
+            <div class="detail-row"><span>Ready Date</span><span id="trackEstDate"></span></div>
+
+            <div id="warrantyBox" class="warranty-card animate-fade-in">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+                    <span style="font-size: 20px;">🛡️</span>
+                    <strong style="color: #155724;">Active Warranty</strong>
+                </div>
+                <div style="font-size: 14px; color: #155724;">
+                    Expires on: <span id="warrantyExpire" style="font-weight: 700;"></span><br>
+                    <small id="warrantyTerms"></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Backend & PWA Scripts -->
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-provider.js"></script>
+    <script src="assets/js/db.js"></script>
+    <script>
+        // Register PWA Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+        async function trackRepair() {
+            const code = document.getElementById('workCode').value.toUpperCase();
+            const { data: services } = await DB.list('services');
+            const { data: warranties } = await DB.list('warranty');
+
+            const found = services.find(s => s.work_code === code);
+            const resBox = document.getElementById('trackResult');
+            const wBox = document.getElementById('warrantyBox');
+
+            if (found) {
+                resBox.style.display = 'block';
+                document.getElementById('trackDeviceTitle').innerText = found.device;
+                document.getElementById('trackStatusText').innerText = found.status.toUpperCase();
+                document.getElementById('trackBadge').className = `badge badge-${found.status}`;
+                document.getElementById('trackBadge').innerText = found.status;
+                document.getElementById('trackEstDate').innerText = found.est_date || 'Awaiting update';
+
+                // Warranty Check
+                const w = warranties.find(war => war.service_id === found.id);
+                if (w) {
+                    wBox.style.display = 'block';
+                    document.getElementById('warrantyExpire').innerText = w.expiry_date;
+                    document.getElementById('warrantyTerms').innerText = w.terms;
+                } else {
+                    wBox.style.display = 'none';
+                }
+            } else {
+                alert('Invalid Work ID or Repair record not found.');
+            }
+        }
+    </script>
+</body>
+
+</html>
